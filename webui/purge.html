@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cache Purge Console</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .purge-wrap { margin-left: 220px; padding: 24px; max-width: 900px; }
+      .purge-card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 20px; margin-bottom: 16px; }
+      .purge-card h2 { margin-top: 0; font-size: 18px; }
+      .purge-card label { display: block; font-weight: 600; margin: 12px 0 4px; }
+      .purge-card input[type="text"], .purge-card textarea, .purge-card select {
+        width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: monospace;
+      }
+      .purge-card textarea { min-height: 90px; resize: vertical; }
+      .purge-hint { color: #666; font-size: 12px; margin-top: 4px; }
+      .purge-actions { margin-top: 16px; display: flex; gap: 10px; align-items: center; }
+      .purge-actions button { padding: 10px 22px; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; }
+      #purgeSend { background: #d9534f; color: #fff; }
+      #purgeSend:disabled { background: #bbb; cursor: not-allowed; }
+      #purgeAll { background: #fff; color: #d9534f; border: 1px solid #d9534f; }
+      .purge-status { font-size: 13px; color: #555; }
+      table.purge-results { width: 100%; border-collapse: collapse; font-size: 13px; }
+      table.purge-results th, table.purge-results td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+      table.purge-results th { background: #f5f5f5; }
+      .purge-ok { color: #2e7d32; font-weight: 600; }
+      .purge-err { color: #c62828; font-weight: 600; }
+      .purge-wait { color: #999; }
+      .purge-conn { font-size: 13px; margin-bottom: 12px; }
+      @media (max-width: 900px) { .purge-wrap { margin-left: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon"><span></span><span></span><span></span></div>
+    </div>
+
+    <nav class="side-menu">
+      <a href="index.html">Command</a>
+      <a href="purge.html" class="active">Cache Purge</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="purge-wrap">
+      <h1>Cache Purge</h1>
+      <div class="purge-conn" id="purgeConn">Connecting…</div>
+
+      <div class="purge-card">
+        <h2>Purge by tag or URL</h2>
+        <label for="purgeNodes">Target nodes / aliases (comma-separated)</label>
+        <input type="text" id="purgeNodes" placeholder="cdn-all  或  web116,web117" />
+        <div class="purge-hint">填节点名或 NODE_ALIAS 别名组（一条消息组播全组）。节点需开启 START_SUB_CLI_COMMAND。</div>
+
+        <label for="purgeMode">Mode</label>
+        <select id="purgeMode">
+          <option value="tags">Tags（如 corp:362617 → 公司全页 + Go L2）</option>
+          <option value="urls">URLs（精确 URL + strategy）</option>
+        </select>
+
+        <div id="purgeTagsBox">
+          <label for="purgeTags">Tags（每行一个，或逗号分隔）</label>
+          <textarea id="purgeTags" placeholder="corp:362617&#10;corp:378432"></textarea>
+          <div class="purge-hint">corp:{cid} 同时清该公司页面渲染缓存与 Go L2；其他 tag 原样清页面 tag 索引。</div>
+        </div>
+
+        <div id="purgeUrlsBox" style="display:none">
+          <label for="purgeStrategy">Strategy</label>
+          <select id="purgeStrategy">
+            <option value="pikiwidb-page">pikiwidb-page（Node 整页渲染缓存）</option>
+            <option value="file">file（静态直出 HTML）</option>
+            <option value="proxy-cache">proxy-cache（nginx 代理缓存）</option>
+          </select>
+          <label for="purgeUrls">URLs（每行一个，完整 http(s) URL）</label>
+          <textarea id="purgeUrls" placeholder="https://www.ecer.com/corp/uuuetns-gdrosin.html"></textarea>
+        </div>
+
+        <label for="purgeApi">Node-local purge API</label>
+        <input type="text" id="purgeApi" value="http://127.0.0.1:8081/api/v1/purge" />
+        <div class="purge-hint">每节点 app 栈的 purge 单一入口（L1+L2 一起清，key 字节级对照由 API 保证）。</div>
+
+        <div class="purge-actions">
+          <button id="purgeSend">Purge</button>
+          <button id="purgeAll">Purge Everything…</button>
+          <span class="purge-status" id="purgeStatus"></span>
+        </div>
+      </div>
+
+      <div class="purge-card">
+        <h2>Results</h2>
+        <table class="purge-results">
+          <thead><tr><th>Node</th><th>Status</th><th>Purged</th><th>Detail</th></tr></thead>
+          <tbody id="purgeResults"><tr><td colspan="4" class="purge-wait">No purge sent yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script type="module" src="purge.js"></script>
+  </body>
+</html>
