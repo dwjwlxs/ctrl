@@ -328,14 +328,17 @@ func (s *server) Start() {
 		}
 	}()
 
-	// Start collecting the metrics
-	go func() {
-		err := s.metrics.start()
-		if err != nil {
-			log.Printf("%v\n", err)
-			os.Exit(1)
-		}
-	}()
+	// Start collecting the metrics (only when a listen address is configured;
+	// an empty address would fail net.Listen and kill the whole process).
+	if s.configuration.PromHostAndPort != "" {
+		go func() {
+			err := s.metrics.start()
+			if err != nil {
+				log.Printf("%v\n", err)
+				os.Exit(1)
+			}
+		}()
+	}
 
 	// Start the checking the input socket for new messages from operator.
 	if s.configuration.EnableSocket {

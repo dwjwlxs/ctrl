@@ -130,13 +130,15 @@ func (s *server) jetstreamPublish() {
 
 			b, err := s.messageSerializeAndCompress(msg)
 			if err != nil {
-				log.Fatalf("error: jetstreamPublish: marshal of message failed: %v\n", err)
+				log.Printf("error: jetstreamPublish: marshal of message failed: %v\n", err)
+				continue
 			}
 
 			subject := string(fmt.Sprintf("NODES.%v", msg.JetstreamToNode))
 			_, err = js.Publish(s.ctx, subject, b)
 			if err != nil {
-				log.Fatalf("error: jetstreamPublish: publish failed: %v\n", err)
+				log.Printf("error: jetstreamPublish: publish failed (offline replay unavailable): %v\n", err)
+				continue
 			}
 
 			fmt.Printf("Published jetstream on subject: %q, message: %v\n", subject, msg)
@@ -155,7 +157,11 @@ func (s *server) jetstreamConsume() {
 		Subjects: []string{"NODES.>"},
 	})
 	if err != nil {
-		log.Printf("error: jetstreamConsume: failed to create stream: %v\n", err)
+		// Non-fatal: offline replay (JetStream) is an optional delivery path;
+		// the live NATS pub/sub keeps working (e.g. broker without -js).
+		// Continuing here would nil-deref stream below.
+		log.Printf("error: jetstreamConsume: failed to create stream, offline replay disabled: %v\n", err)
+		return
 	}
 
 	// The standard streams we want to consume.
@@ -181,7 +187,11 @@ func (s *server) jetstreamConsume() {
 		FilterSubjects: filterSubjectValues,
 	})
 	if err != nil {
-		log.Fatalf("error: jetstreamConsume: CreateOrUpdateConsumer failed: %v\n", err)
+		// Non-fatal: offline replay (JetStream) is an optional delivery path; the
+		// live NATS pub/sub keeps working. Fatal here would kill the whole
+		// node (and the test binary) on a transient stream/consumer error.
+		log.Printf("error: jetstreamConsume: CreateOrUpdateConsumer failed: %v\n", err)
+		return
 	}
 
 	consumeContext, _ := cons.Consume(func(msg jetstream.Msg) {
